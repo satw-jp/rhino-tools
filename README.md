@@ -44,8 +44,8 @@ PNGのアルファを抽出し、各Pictureへ専用のPBR材質を割り当て�
 
 | ツール | 概要 | 対象・作用 | ファイル |
 | --- | --- | --- | --- |
-| **A3/A4用紙枠を一括配置** | サイズ、縦横、行列数、縮尺を指定し、マウスプレビューで配置 | モデル空間／枠作成 | [コード](scripts/rhino8_sheet_create.py) · [↓ .py](https://raw.githubusercontent.com/satw-jp/rhino-tools/main/scripts/rhino8_sheet_create.py) |
-| **連続PDF出力** | 用紙枠を認識して複数ページPDFに出力 | モデル空間／PDF作成 | [コード](scripts/rhino8_sheet_batch_pdf_v03.py) · [↓ .py](https://raw.githubusercontent.com/satw-jp/rhino-tools/main/scripts/rhino8_sheet_batch_pdf_v03.py) |
+| **A3/A4用紙枠を一括配置** | サイズ、縦横、行列数、縮尺、重複幅を指定し、マウスプレビューで配置 | モデル空間／枠作成 | [コード](scripts/rhino8_sheet_create.py) · [↓ .py](https://raw.githubusercontent.com/satw-jp/rhino-tools/main/scripts/rhino8_sheet_create.py) |
+| **連続カラーPDF出力 v04** | 表示色で複数ページPDFに出力、枠線を一時非表示、PDF余白ゼロ | モデル空間／PDF作成 | [コード](scripts/rhino8_sheet_batch_pdf_v04.py) · [↓ .py](https://raw.githubusercontent.com/satw-jp/rhino-tools/main/scripts/rhino8_sheet_batch_pdf_v04.py) |
 | **ネイティブレイアウト変換** | 用紙枠をRhinoのレイアウトページ＋詳細ビューに変換 | レイアウトページ作成 | [コード](scripts/rhino8_sheet_to_layout_v04.py) · [↓ .py](https://raw.githubusercontent.com/satw-jp/rhino-tools/main/scripts/rhino8_sheet_to_layout_v04.py) |
 
 ## 使い方
@@ -58,10 +58,10 @@ PNGのアルファを抽出し、各Pictureへ専用のPBR材質を割り当て�
 
 ### シート・印刷の順番
 
-**① [用紙枠を配置](scripts/rhino8_sheet_create.py) → ② [連続PDF](scripts/rhino8_sheet_batch_pdf_v03.py)**、または **① → ③ [ネイティブレイアウトに変換](scripts/rhino8_sheet_to_layout_v04.py)**。
+**① [用紙枠を配置](scripts/rhino8_sheet_create.py) → ② [連続カラーPDF](scripts/rhino8_sheet_batch_pdf_v04.py)**、または **① → ③ [ネイティブレイアウトに変換](scripts/rhino8_sheet_to_layout_v04.py)**。
 
 - 用紙枠の配置は **A3/A4・縦横・1〜30列×1〜30行・縮尺**などを指定し、配置前にプレビューできます。
-- `SHEET_FRAME` レイヤーの認識可能な枠からPDFを生成します。PDF出力スクリプトでは300 DPIを設定しています。
+- `SHEET_FRAME` レイヤーの認識可能な枠からPDFを生成します。v04は表示色・背景・ラスタ600 DPI・PDF余白ゼロを既定にし、`SHEET_FRAME`を出力中に一時非表示、終了時に復元します。出力前に別のレイヤーを現在のレイヤーにしてください。`RASTER_MODE = False`でベクター出力を試せます（シェーディング等の再現性は異なります）。
 - レイアウト変換は詳細ビューポートを作成・ロックします。**変換後のページはモデル変更に追従**します。
 - これらのツールは**モデル単位mm・標準Top平行投影**を前提とします。XY平面に軸平行の長方形枠のみ対象です。
 
@@ -69,8 +69,8 @@ PNGのアルファを抽出し、各Pictureへ専用のPBR材質を割り当て�
 <summary>シート・印刷の詳しい制約と確認事項を開く</summary>
 
 - 用紙サイズはA3（420×297 mm）とA4（297×210 mm）、横向き・縦向きに対応します。
-- 配置時の縮尺分母は0.001〜10000、紙上の枠間隔は0〜1000 mmを指定できます。配置プレビューの基準はグリッド左上です。
-- PDFはアクティブなTopビューから枠を切り出します。補助線、注釈、枠そのものが含まれることがあります。印刷線幅・色・表示モードは別途確認してください。
+- 配置時の縮尺分母は0.001〜10000、紙上の枠間隔は負の値で重複、0で隙間なし、正の値で隙間になります（既定 -10 mm）。上下左右に各5 mmの非印刷領域がある場合、10 mmは欠落防止の理論最小値、15〜20 mmは貼り合わせ用の余裕を確保する目安です。1:100なら -10 mm はモデル上1,000 mmの重複です。配置プレビューの基準はグリッド左上です。
+- PDFはアクティブなTopビューから枠を切り出します。v04ではシート枠レイヤー全体を除外します。専用レイヤーに図面本体を置かないでください。他の補助線・注釈は表示状態に応じて含まれます。用紙の印刷時は100%（実際のサイズ）を選び、プリンターの非印刷領域・縮尺・色・表示モードを確認してください。
 - PDFのページ順は、枠のY位置をおよそ10モデル単位で段にまとめてから、上段優先・左から右へ並べます。不規則な配置では意図と異なる場合があります。
 - レイアウト変換でページが既にあると通常はスキップします。置き換えを指定したときはツールが識別した生成ページのみ削除対象になり、ユーザー作成の同名ページがあれば停止する設計です。操作の前にバックアップしてください。
 - Rhino 8実機でPDF用紙サイズ、縮尺、向き、ページ順、レイアウトの詳細ビュー、印刷表現などをまだ再検証していません。
@@ -93,7 +93,7 @@ PNGのアルファを抽出し、各Pictureへ専用のPBR材質を割り当て�
 ## 開発・管理
 
 - **GitHubを正本**として各ツールを独立した`.py`で管理し、変更履歴はGitで残します。
-- PDF出力の `v02` は旧版のため、この一覧では `v03` のみ掲載しています。
+- PDF出力は `v04` を推奨。旧版の [v03（ベクター300 DPI）](scripts/rhino8_sheet_batch_pdf_v03.py) と v02 は履歴・互換性のため保持しています。v04と重複配置版はRhino実機未検証です。
 - Grasshopperの`.gh`やRhinoプラグインの`.rhp`はこのPythonツール一覧には含めていません。
 - ライセンス： [MIT](LICENSE)。
 
