@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Rhino 8 Windows / ScriptEditor Python 3
-Place an A3/A4 grid of paper frames with live cursor preview.
+Place an A3/A4 grid of paper frames with overlap and live cursor preview.
 No files or existing objects are changed until the placement click.
 """
+import System
 import Rhino
 import Rhino.Geometry as rg
 import Rhino.DocObjects as rd
@@ -13,6 +14,7 @@ import rhinoscriptsyntax as rs
 from System.Drawing import Color
 
 LAYER = 'SHEET_FRAME'
+DEFAULT_GAP_MM = -10.0
 SIZES = {'A4': (210.0, 297.0), 'A3': (297.0, 420.0)}
 
 
@@ -50,6 +52,7 @@ def get_or_create_layer(doc):
     layer = rd.Layer()
     layer.Name = LAYER
     layer.Color = Color.FromArgb(20, 154, 208)
+    layer.PlotWeight = -1.0  # No print for new frame layers
     idx = doc.Layers.Add(layer)
     if idx < 0:
         raise RuntimeError('Could not create SHEET_FRAME layer')
@@ -82,11 +85,11 @@ def main():
     if rows is None: return
     scale = rs.GetReal('Drawing scale denominator (1 = 1:1, 100 = 1:100)', 1.0, 0.001, 10000.0)
     if scale is None: return
-    gap_mm = rs.GetReal('Gap between papers, in paper mm', 15.0, 0.0, 1000.0)
-    if gap_mm is None: return
-
     short, long = SIZES[size]
     paper_w, paper_h = (long, short) if orientation == 'Landscape' else (short, long)
+    gap_mm = rs.GetReal('Paper gap in mm (negative = overlap)', DEFAULT_GAP_MM,
+                        -min(paper_w, paper_h) + 1.0, 1000.0)
+    if gap_mm is None: return
     w = paper_w * scale
     h = paper_h * scale
     gap = gap_mm * scale
@@ -94,6 +97,7 @@ def main():
     grid_h = rows * h + (rows - 1) * gap
     print('{} {} | {} columns x {} rows | scale 1:{} | overall {:.1f} x {:.1f} model mm'.format(
         size, orientation, cols, rows, scale, grid_w, grid_h))
+    print('Paper overlap: {:g} mm; signed gap: {:g} mm'.format(max(0.0, -gap_mm), gap_mm))
     print('Preview anchor is the TOP-LEFT corner. Move mouse and click to place; Esc cancels.')
 
     gp = ric.GetPoint()
@@ -104,8 +108,8 @@ def main():
         p = rg.Point3d(p.X, p.Y, 0.0)
         for r, c, poly in grid_bounds(p, w, h, cols, rows, gap):
             args.Display.DrawPolyline(poly, Color.FromArgb(20, 170, 240), 2)
-        args.Display.DrawLine(p, rg.Point3d(p.X + grid_w, p.Y - grid_h, 0),
-                              Color.FromArgb(240, 160, 40), 1)
+        outline = rectangle_polyline(p.X, p.Y, 0.0, grid_w, grid_h)
+        args.Display.DrawPolyline(outline, Color.FromArgb(240, 160, 40), 1)
     gp.DynamicDraw += draw
     try:
         result = gp.Get()
@@ -130,6 +134,10 @@ def main():
             attrs.SetUserString('sheet.column', str(col + 1))
             attrs.SetUserString('sheet.paper_width_mm', str(paper_w))
             attrs.SetUserString('sheet.paper_height_mm', str(paper_h))
+            attrs.SetUserString('sheet.gap_mm', str(gap_mm))
+            attrs.SetUserString('sheet.overlap_mm', str(max(0.0, -gap_mm)))
+            attrs.PlotWeightSource = rd.ObjectPlotWeightSource.PlotWeightFromObject
+            attrs.PlotWeight = -1.0
             object_id = doc.Objects.AddPolyline(poly, attrs)
             if object_id == System.Guid.Empty:
                 raise RuntimeError('Failed to add a paper frame')
@@ -143,5 +151,4 @@ def main():
 
 
 if __name__ == '__main__':
-    import System
     main()
